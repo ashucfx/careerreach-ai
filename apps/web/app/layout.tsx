@@ -5,8 +5,8 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "CareerReach AI",
-  description: "An evidence-led workspace for your next career move.",
-  icons: { icon: "/brand/icons/agents.svg" },
+  description: "Candidate-first job discovery, hiring contacts, and evidence-led outreach.",
+  icons: { icon: "/brand/careerreach-mark.svg" },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
