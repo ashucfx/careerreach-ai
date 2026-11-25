@@ -10,8 +10,11 @@ import type {
   EmploymentType,
   Profile,
   Resume,
+  ResumeExtraction,
   WorkplaceType,
 } from "@/lib/types";
+
+import { ResumeFactReviewModal } from "./ResumeFactReviewModal";
 
 export interface ProfileScreenProps {
   profile: Profile | null;
@@ -117,7 +120,45 @@ export function ProfileScreen({
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [extractingId, setExtractingId] = useState<string | null>(null);
+  const [reviewResumeId, setReviewResumeId] = useState<string | null>(null);
   const [dragActive, setDragActive] = useState(false);
+
+  function applyExtractionToProfile(extraction: ResumeExtraction) {
+    if (extraction.full_name?.value && !fullName) {
+      setFullName(extraction.full_name.value);
+    }
+    if (extraction.headline?.value) {
+      setHeadline(extraction.headline.value);
+    }
+    if (extraction.summary?.value) {
+      setSummary(extraction.summary.value);
+    }
+    if (extraction.skills.length > 0) {
+      const existing = skillsText
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const merged = [...existing];
+      for (const skill of extraction.skills) {
+        if (!merged.some((m) => m.toLowerCase() === skill.name.toLowerCase())) {
+          merged.push(skill.name);
+        }
+      }
+      setSkillsText(merged.join(", "));
+    }
+    if (extraction.target_titles.length > 0) {
+      setTargetTitles((prev) => {
+        const next = [...prev];
+        for (const t of extraction.target_titles) {
+          if (!next.some((item) => item.toLowerCase() === t.value.toLowerCase())) {
+            next.push(t.value);
+          }
+        }
+        return next;
+      });
+    }
+    onNotice("Extracted facts applied to your profile form. Click Save to persist.");
+  }
 
   function addTag(
     value: string,
@@ -853,7 +894,17 @@ export function ProfileScreen({
                   </span>
                 </div>
                 {resume.extraction_version ? (
-                  <Badge tone="success">Extracted v{resume.extraction_version}</Badge>
+                  <>
+                    <Badge tone="success">Extracted v{resume.extraction_version}</Badge>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setReviewResumeId(resume.id)}
+                    >
+                      Review facts
+                    </Button>
+                  </>
                 ) : (
                   <Button
                     type="button"
@@ -883,6 +934,16 @@ export function ProfileScreen({
           </div>
         </Card>
       </div>
+
+      <ResumeFactReviewModal
+        open={reviewResumeId !== null}
+        resumeId={reviewResumeId}
+        token={token}
+        onClose={() => setReviewResumeId(null)}
+        onSaved={onSaved}
+        onApplyToProfile={applyExtractionToProfile}
+        onNotice={onNotice}
+      />
     </>
   );
 }

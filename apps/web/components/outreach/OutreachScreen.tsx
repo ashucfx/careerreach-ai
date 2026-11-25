@@ -6,12 +6,23 @@ import { useState, type FormEvent } from "react";
 import { AppIcon, Badge, Button, Card, EmptyState, PageHeader } from "@/components/ui";
 import { apiRequest } from "@/lib/api";
 import { CAMPAIGN_STATUS_LABELS, OUTREACH_TONES } from "@/lib/constants";
-import type { Campaign, CampaignStatus, Job, OutreachDraft, Recruiter, RunStarted } from "@/lib/types";
+import type {
+  Campaign,
+  CampaignStatus,
+  Job,
+  OutreachDraft,
+  Profile,
+  Recruiter,
+  Resume,
+  RunStarted,
+} from "@/lib/types";
 
 export interface OutreachScreenProps {
   campaigns: Campaign[];
   recruiters: Recruiter[];
   jobs: Job[];
+  resumes: Resume[];
+  profile: Profile | null;
   token: string | null;
   busy: boolean;
   onRefresh: () => void;
@@ -31,6 +42,8 @@ export function OutreachScreen({
   campaigns,
   recruiters,
   jobs,
+  resumes,
+  profile,
   token,
   busy,
   onRefresh,
@@ -41,6 +54,14 @@ export function OutreachScreen({
   const [expanded, setExpanded] = useState(false);
   const [draftBusy, setDraftBusy] = useState(false);
   const [draftPreview, setDraftPreview] = useState<OutreachDraft | null>(null);
+  const [selectedResumeId, setSelectedResumeId] = useState<string>("");
+  const [includeLinks, setIncludeLinks] = useState<Array<"github" | "linkedin" | "portfolio">>([]);
+
+  function toggleLink(link: "github" | "linkedin" | "portfolio") {
+    setIncludeLinks((prev) =>
+      prev.includes(link) ? prev.filter((item) => item !== link) : [...prev, link],
+    );
+  }
 
   async function createDraft(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -55,6 +76,8 @@ export function OutreachScreen({
           job_id: values.get("job_id"),
           tone: values.get("tone"),
           context: values.get("context") || null,
+          resume_id: selectedResumeId || null,
+          include_links: includeLinks,
         }),
       });
       setDrafts((current) => [draft, ...current]);
@@ -235,6 +258,50 @@ export function OutreachScreen({
                       placeholder="e.g. Mention open-source work or mutual area of focus"
                     />
                   </label>
+
+                  <label className="field-label">
+                    Resume version to ground (optional)
+                    <select
+                      value={selectedResumeId}
+                      onChange={(e) => setSelectedResumeId(e.target.value)}
+                    >
+                      <option value="">None — use profile only</option>
+                      {resumes.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.file_name}
+                          {r.extraction_version ? ` (facts v${r.extraction_version})` : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <div className="field-label">
+                    Include candidate-approved links
+                    <div className="chip-toggle-group">
+                      {(
+                        [
+                          { id: "github", label: "GitHub", url: profile?.github_url },
+                          { id: "linkedin", label: "LinkedIn", url: profile?.linkedin_url },
+                          { id: "portfolio", label: "Portfolio", url: profile?.portfolio_url },
+                        ] as const
+                      ).map((item) => {
+                        const active = includeLinks.includes(item.id);
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            disabled={!item.url}
+                            className={`chip-toggle ${active ? "active" : ""}`}
+                            title={item.url ?? `Add your ${item.label} URL in My Profile first`}
+                            onClick={() => toggleLink(item.id)}
+                          >
+                            {active ? "✓ " : ""}
+                            {item.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
 
                   <div className="form-actions">
                     <span className="muted">

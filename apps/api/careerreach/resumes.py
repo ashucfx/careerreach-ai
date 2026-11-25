@@ -185,6 +185,51 @@ class ResumeService:
             raise ResumeNotFound("Resume document was not found.")
         return result
 
+    async def save_reviewed_extraction(
+        self, user_id: UUID, resume_id: UUID, extraction: ResumeExtraction
+    ) -> ResumeDocument:
+        document = await self.get(user_id, resume_id)
+        if document is None:
+            raise ResumeNotFound("Resume document was not found.")
+        async with (
+            await AsyncConnection.connect(self._database_url()) as connection,
+            connection.transaction(),
+        ):
+            await self._set_tenant(connection, user_id)
+            async with connection.cursor(row_factory=dict_row) as cursor:
+                await cursor.execute(
+                    "SELECT id FROM resume_document WHERE id = %s AND user_id = %s FOR UPDATE",
+                    (resume_id, user_id),
+                )
+                if await cursor.fetchone() is None:
+                    raise ResumeNotFound("Resume document was not found.")
+                await cursor.execute(
+                    "SELECT COALESCE(MAX(version), 0) + 1 AS next_version "
+                    "FROM resume_extraction WHERE resume_id = %s AND user_id = %s",
+                    (resume_id, user_id),
+                )
+                version_row = await cursor.fetchone()
+                if version_row is None:
+                    raise RuntimeError("Resume extraction version could not be allocated.")
+                await cursor.execute(
+                    "INSERT INTO resume_extraction "
+                    "(id, resume_id, user_id, version, extracted_profile, model, latency_ms) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                    (
+                        uuid4(),
+                        resume_id,
+                        user_id,
+                        version_row["next_version"],
+                        Jsonb(extraction.model_dump(mode="json")),
+                        "candidate_reviewed",
+                        0,
+                    ),
+                )
+        result = await self.get(user_id, resume_id)
+        if result is None:
+            raise ResumeNotFound("Resume document was not found.")
+        return result
+
     @staticmethod
     def _validate_extraction_length(text: str) -> None:
         if len(text) > MAX_RESUME_EXTRACTION_CHARACTERS:

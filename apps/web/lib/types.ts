@@ -92,6 +92,52 @@ export interface Resume {
   extraction_model: string | null;
 }
 
+export interface ResumeFact {
+  value: string;
+  source_quote: string;
+}
+
+export interface ResumeSkillFact {
+  name: string;
+  proficiency: SkillProficiency | null;
+  years_experience: number | null;
+  source_quote: string;
+}
+
+export interface ResumeExperienceFact {
+  employer: string;
+  title: string;
+  location: string | null;
+  description: string | null;
+  start_date_text: string | null;
+  end_date_text: string | null;
+  source_quote: string;
+}
+
+export interface ResumeEducationFact {
+  institution: string;
+  credential: string;
+  field_of_study: string | null;
+  start_year: number | null;
+  end_year: number | null;
+  source_quote: string;
+}
+
+export interface ResumeExtraction {
+  full_name: ResumeFact | null;
+  headline: ResumeFact | null;
+  summary: ResumeFact | null;
+  target_titles: ResumeFact[];
+  skills: ResumeSkillFact[];
+  experiences: ResumeExperienceFact[];
+  education: ResumeEducationFact[];
+}
+
+export interface ResumeDocument extends Resume {
+  extracted_text: string;
+  extraction: ResumeExtraction | null;
+}
+
 export type JobRequirementCategory =
   | "skill"
   | "experience"

@@ -1,6 +1,8 @@
 "use client";
 
-import { AppIcon, Badge, Button, Card, PageHeader } from "@/components/ui";
+import { useState } from "react";
+
+import { AppIcon, Badge, Button, Card, Modal, PageHeader } from "@/components/ui";
 import { apiRequest } from "@/lib/api";
 import type { GmailStatus, Integration } from "@/lib/types";
 
@@ -11,6 +13,7 @@ export interface ConnectionsScreenProps {
   busy: boolean;
   onRefresh: () => void;
   onNotice: (message: string) => void;
+  onAccountDeleted: () => void;
 }
 
 export function ConnectionsScreen({
@@ -20,7 +23,47 @@ export function ConnectionsScreen({
   busy,
   onRefresh,
   onNotice,
+  onAccountDeleted,
 }: ConnectionsScreenProps) {
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  async function exportData() {
+    if (!token) return;
+    setExporting(true);
+    try {
+      const payload = await apiRequest<unknown>("/auth/export", token);
+      const blob = new Blob([JSON.stringify(payload, null, 2)], {
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `careerreach-export-${new Date().toISOString().slice(0, 10)}.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+      onNotice("Your account data export has been downloaded.");
+    } catch (error) {
+      onNotice(error instanceof Error ? error.message : "Could not export account data.");
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  async function deleteAccount() {
+    if (!token) return;
+    setDeleting(true);
+    try {
+      await apiRequest("/auth/account", token, { method: "DELETE" });
+      setConfirmDelete(false);
+      onAccountDeleted();
+    } catch (error) {
+      onNotice(error instanceof Error ? error.message : "Could not delete account.");
+    } finally {
+      setDeleting(false);
+    }
+  }
   async function connectGmail() {
     if (!token) return;
     try {
@@ -150,7 +193,69 @@ export function ConnectionsScreen({
             </p>
           </div>
         </div>
+
+        <Card className="integration-card danger-zone">
+          <div className="integration-card-top">
+            <span className="integration-icon large">
+              <AppIcon name="profile" size={24} />
+            </span>
+            <Badge tone="neutral">Self-service</Badge>
+          </div>
+          <h3>Account Data &amp; Privacy</h3>
+          <p>
+            Download a JSON copy of your profile, resumes, saved jobs, and campaigns,
+            or permanently disable your account.
+          </p>
+          <div className="heading-actions">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              loading={exporting}
+              onClick={() => void exportData()}
+            >
+              Export my data
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              size="sm"
+              onClick={() => setConfirmDelete(true)}
+            >
+              Delete account
+            </Button>
+          </div>
+        </Card>
       </div>
+
+      <Modal
+        open={confirmDelete}
+        onClose={() => setConfirmDelete(false)}
+        eyebrow="Account deletion"
+        title="Delete your CareerReach account?"
+      >
+        <p className="muted">
+          This will disable your candidate account and revoke all active sessions. This
+          action cannot be undone from the workspace.
+        </p>
+        <div className="modal-actions">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => setConfirmDelete(false)}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            variant="danger"
+            loading={deleting}
+            onClick={() => void deleteAccount()}
+          >
+            Yes, delete my account
+          </Button>
+        </div>
+      </Modal>
     </>
   );
 }

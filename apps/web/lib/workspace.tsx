@@ -219,6 +219,8 @@ export function CareerReachWorkspace() {
               campaigns={data.campaigns}
               recruiters={data.recruiters}
               jobs={data.jobs}
+              resumes={data.resumes}
+              profile={data.profile}
               token={auth.token}
               busy={busy}
               onRefresh={() => void data.refresh()}
@@ -248,6 +250,10 @@ export function CareerReachWorkspace() {
               busy={busy}
               onRefresh={() => void data.refresh()}
               onNotice={setNotice}
+              onAccountDeleted={() => {
+                void handleSignOut();
+                setNotice("Your account has been disabled.");
+              }}
             />
           )}
         </>
