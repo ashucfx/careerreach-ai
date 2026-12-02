@@ -26,10 +26,10 @@ export function Sidebar({
     <aside className="sidebar">
       <div className="brand-lockup">
         <Image
-          src="/brand/careerreach-mark.svg"
+          src="/brand/careerreach-favicon.svg"
           alt="CareerReach AI"
-          width={45}
-          height={45}
+          width={32}
+          height={32}
           priority
           unoptimized
         />
