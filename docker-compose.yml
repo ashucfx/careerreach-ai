@@ -104,6 +104,12 @@ services:
       CAREERREACH_TEMPORAL_ADDRESS: temporal:7233
       CAREERREACH_TEMPORAL_NAMESPACE: ${CAREERREACH_TEMPORAL_NAMESPACE:-}
       CAREERREACH_TEMPORAL_TASK_QUEUE: ${CAREERREACH_TEMPORAL_TASK_QUEUE:-}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os; os.kill(1, 0)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
     depends_on:
       postgres:
         condition: service_healthy

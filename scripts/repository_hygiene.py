@@ -15,7 +15,6 @@ FORBIDDEN_ENV_NAMES = {
     "private.pem",
 }
 FORBIDDEN_PARTS = {"node_modules", ".venv", "venv", "dist", "build", "__pycache__"}
-ALLOWED_MARKDOWN = {"README.md", "docs/PRODUCT_IMPLEMENTATION_PLAN.md"}
 SECRET_PATTERNS = (
     re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"),
     re.compile(r"(?:gh[pousr]_[A-Za-z0-9_]{30,}|github_pat_[A-Za-z0-9_]{30,})"),
@@ -38,10 +37,7 @@ def validate(paths: list[Path]) -> list[str]:
     for path in paths:
         relative = path.relative_to(ROOT)
         parts = set(relative.parts)
-        if (
-            path.suffix.lower() in {".md", ".markdown"}
-            and relative.as_posix() not in ALLOWED_MARKDOWN
-        ):
+        if path.suffix.lower() in {".md", ".markdown"} and relative.as_posix() != "README.md":
             issues.append(f"Markdown file is not permitted: {relative.as_posix()}")
         if (
             path.name.lower() in FORBIDDEN_ENV_NAMES or path.name.lower().startswith(".env.")
