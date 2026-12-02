@@ -85,7 +85,7 @@ def test_candidate_profile_is_versioned_and_isolated_by_row_security() -> None:
         assert created.json()["target_job_description"] == "Build distributed backend services."
         assert created.json()["github_url"] == "https://github.com/candidate"
         assert created.json()["linkedin_url"] == "https://linkedin.com/in/candidate"
-        assert created.json()["portfolio_url"] == "https://candidate.example.org"
+        assert created.json()["portfolio_url"] == "https://candidate.example.org/"
 
         async def read_without_tenant() -> list[tuple[UUID]]:
             async with await AsyncConnection.connect(
