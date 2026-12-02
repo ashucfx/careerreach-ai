@@ -37,10 +37,7 @@ def validate(paths: list[Path]) -> list[str]:
     for path in paths:
         relative = path.relative_to(ROOT)
         parts = set(relative.parts)
-        if (
-            path.suffix.lower() in {".md", ".markdown"}
-            and relative.as_posix() != "README.md"
-        ):
+        if path.suffix.lower() in {".md", ".markdown"} and relative.as_posix() != "README.md":
             issues.append(f"Markdown file is not permitted: {relative.as_posix()}")
         if (
             path.name.lower() in FORBIDDEN_ENV_NAMES or path.name.lower().startswith(".env.")
