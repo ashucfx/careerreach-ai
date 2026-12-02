@@ -9,6 +9,11 @@ RUN npm ci --no-audit --no-fund
 
 COPY --chown=10001:10001 . .
 
+# Next.js writes its production output during the build. The work directory is
+# root-owned by default, so create the build directory with the runtime user's
+# ownership before dropping privileges.
+RUN install -d -o 10001 -g 10001 .next
+
 ARG NEXT_PUBLIC_API_BASE_URL=http://localhost:8000
 ENV NEXT_PUBLIC_API_BASE_URL=${NEXT_PUBLIC_API_BASE_URL} \
     NODE_ENV=production \

@@ -243,9 +243,11 @@ class CandidateProfile(StrictModel):
     target_locations: list[str]
     target_regions: list[str] = Field(default_factory=list)
     employment_types: list[Literal["full_time", "part_time", "contract", "internship"]] = Field(
-        default_factory=list
+        default_factory=lambda: list[Literal["full_time", "part_time", "contract", "internship"]]()
     )
-    workplace_types: list[Literal["remote", "hybrid", "on_site"]] = Field(default_factory=list)
+    workplace_types: list[Literal["remote", "hybrid", "on_site"]] = Field(
+        default_factory=lambda: list[Literal["remote", "hybrid", "on_site"]]()
+    )
     target_job_description: str | None = None
     github_url: AnyHttpUrl | None = None
     linkedin_url: AnyHttpUrl | None = None

@@ -27,7 +27,7 @@
 
 ---
 
-CareerReach AI is an evidence-led career research and outreach workspace. It brings candidate context, job and company research, recruiter discovery, personalized outreach, campaign approval, and reply intelligence into one account-scoped product.
+CareerReach AI is an evidence-led, candidate-first career research and outreach workspace. It brings candidate context, job and company research, hiring-contact discovery, personalized outreach, campaign approval, and reply intelligence into one account-scoped product.
 
 The product is designed around a simple rule: **show the evidence, let the candidate decide.** Research and generated claims stay tied to supplied sources, and email delivery requires an explicit approval step.
 
@@ -37,8 +37,8 @@ The product is designed around a simple rule: **show the evidence, let the candi
 
 <table>
   <tr>
-    <td width="50%"><h3>01 · Build candidate context</h3><p>Maintain a versioned profile. The API accepts PDF and DOCX resumes, extracts text, and validates each generated fact against an exact source quote.</p></td>
-    <td width="50%"><h3>02 · Research opportunities</h3><p>Analyze saved job descriptions, compare candidate and role evidence, research companies, and discover relevant recruiters with retained source links.</p></td>
+    <td width="50%"><h3>01 · Build candidate context</h3><p>Maintain a versioned profile with editable target roles and work preferences. Upload PDF and DOCX resumes, review extracted facts, and keep each fact tied to an exact source quote.</p></td>
+    <td width="50%"><h3>02 · Research opportunities</h3><p>Analyze saved job descriptions, compare candidate and role evidence, research companies, and discover relevant hiring contacts with retained source links.</p></td>
   </tr>
   <tr>
     <td width="50%"><h3>03 · Prepare thoughtful outreach</h3><p>Create evidence-grounded drafts, preview the message, and organize recipients in a campaign. Submission and approval happen before Gmail delivery.</p></td>
@@ -46,7 +46,7 @@ The product is designed around a simple rule: **show the evidence, let the candi
   </tr>
 </table>
 
-The browser workspace includes profile, job, company, recruiter-discovery, campaigns, inbox intelligence, agent directory, analytics, and integration views. Resume management and explicit job/recruiter matching are currently API workflows without dedicated frontend screens.
+The candidate workspace includes home, profile and resume setup, opportunities, outreach, replies, and email connections. Internal workflow details stay out of candidate navigation. Automated recurring job discovery, dedicated career insights, and a staff-only admin portal remain future product work.
 
 ## How it works
 
