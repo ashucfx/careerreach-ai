@@ -596,7 +596,8 @@ class OutreachDraftRequest(StrictModel):
     context: str | None = Field(default=None, max_length=2_000)
     resume_id: UUID | None = None
     include_links: list[Literal["github", "linkedin", "portfolio"]] = Field(
-        default_factory=list, max_length=3
+        default_factory=lambda: list[Literal["github", "linkedin", "portfolio"]](),
+        max_length=3,
     )
 
 
@@ -800,9 +801,11 @@ class AccessToken(StrictModel):
 class AccountExportResponse(StrictModel):
     user: UserIdentity
     profile: CandidateProfile | None = None
-    resumes: list[ResumeDocumentSummary] = Field(default_factory=list)
-    jobs: list[JobListingSummary] = Field(default_factory=list)
-    campaigns: list[CampaignSummary] = Field(default_factory=list)
+    resumes: list[ResumeDocumentSummary] = Field(
+        default_factory=lambda: list[ResumeDocumentSummary]()
+    )
+    jobs: list[JobListingSummary] = Field(default_factory=lambda: list[JobListingSummary]())
+    campaigns: list[CampaignSummary] = Field(default_factory=lambda: list[CampaignSummary]())
     exported_at: datetime
 
 
