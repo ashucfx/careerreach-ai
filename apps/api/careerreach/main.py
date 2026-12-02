@@ -1,15 +1,18 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 from typing import Literal, cast
 from uuid import UUID, uuid4
 
 import httpx
 from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, UploadFile
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from psycopg import AsyncConnection
 from psycopg import Error as PostgresError
 from starlette.middleware.base import RequestResponseEndpoint
-from starlette.responses import Response
+from starlette.responses import JSONResponse, Response
 from temporalio.client import Client
 from temporalio.service import RPCError
 
@@ -74,6 +77,7 @@ from .resumes import (
 )
 from .schemas import (
     AccessToken,
+    AccountExportResponse,
     AgentDescriptor,
     Campaign,
     CampaignActionRequest,
@@ -107,6 +111,7 @@ from .schemas import (
     ResearchIntegrationStatus,
     ResumeDocument,
     ResumeDocumentSummary,
+    ResumeExtraction,
     SyncedEmailMessage,
     UserIdentity,
     WebResearchResponse,
@@ -159,6 +164,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         app.state.profile_service,
         app.state.job_intelligence_service,
         app.state.recruiter_discovery_service,
+        app.state.resume_service,
     )
     app.state.campaign_service = CampaignService(settings)
     app.state.inbox_intelligence_service = InboxIntelligenceService(settings, model_router)
@@ -176,6 +182,21 @@ app.add_middleware(
     allow_headers=["authorization", "content-type"],
 )
 app.add_middleware(ResumeUploadLimitMiddleware)
+
+
+@app.exception_handler(RequestValidationError)
+async def sanitize_validation_error(
+    _request: Request, exception: RequestValidationError
+) -> JSONResponse:
+    # Validation details can include the submitted value; never echo secrets such as passwords.
+    errors = [
+        {key: value for key, value in error.items() if key != "input"}
+        for error in exception.errors()
+    ]
+    return JSONResponse(
+        status_code=422,
+        content=jsonable_encoder({"detail": errors}),
+    )
 
 
 @app.middleware("http")
@@ -231,6 +252,48 @@ async def logout(
     service: AuthService = web_request.app.state.auth_service
     try:
         await service.revoke(principal)
+    except AuthConfigurationError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except PostgresError as exc:
+        raise HTTPException(status_code=503, detail="The account database is unavailable.") from exc
+
+
+@app.get("/api/v1/auth/export", response_model=AccountExportResponse)
+async def export_account(
+    web_request: Request,
+    principal: AuthenticatedPrincipal = _AUTHENTICATED_PRINCIPAL,
+) -> AccountExportResponse:
+    profile_service: CandidateProfileService = web_request.app.state.profile_service
+    resume_service: ResumeService = web_request.app.state.resume_service
+    job_service: JobIntelligenceService = web_request.app.state.job_intelligence_service
+    campaign_service: CampaignService = web_request.app.state.campaign_service
+    try:
+        profile = await profile_service.get(principal.user.id)
+        resumes = await resume_service.list(principal.user.id)
+        jobs = await job_service.list_jobs(principal.user.id)
+        campaigns = await campaign_service.list(principal.user.id)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except PostgresError as exc:
+        raise HTTPException(status_code=503, detail="The account database is unavailable.") from exc
+    return AccountExportResponse(
+        user=principal.user,
+        profile=profile,
+        resumes=resumes,
+        jobs=jobs,
+        campaigns=campaigns,
+        exported_at=datetime.now(UTC),
+    )
+
+
+@app.delete("/api/v1/auth/account", status_code=204)
+async def delete_account(
+    web_request: Request,
+    principal: AuthenticatedPrincipal = _AUTHENTICATED_PRINCIPAL,
+) -> None:
+    service: AuthService = web_request.app.state.auth_service
+    try:
+        await service.delete_account(principal)
     except AuthConfigurationError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except PostgresError as exc:
@@ -388,6 +451,24 @@ async def extract_resume(
         raise HTTPException(
             status_code=502, detail="The resume extraction model request failed."
         ) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except PostgresError as exc:
+        raise HTTPException(status_code=503, detail="The resume database is unavailable.") from exc
+
+
+@app.put("/api/v1/resumes/{resume_id}/extraction", response_model=ResumeDocument)
+async def update_resume_extraction(
+    resume_id: UUID,
+    extraction: ResumeExtraction,
+    web_request: Request,
+    principal: AuthenticatedPrincipal = _AUTHENTICATED_PRINCIPAL,
+) -> ResumeDocument:
+    service: ResumeService = web_request.app.state.resume_service
+    try:
+        return await service.save_reviewed_extraction(principal.user.id, resume_id, extraction)
+    except ResumeNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except PostgresError as exc:

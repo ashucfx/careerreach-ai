@@ -195,6 +195,22 @@ class AuthService:
                 (principal.session_id, principal.user.id),
             )
 
+    async def delete_account(self, principal: AuthenticatedPrincipal) -> None:
+        database_url, _ = self._credentials()
+        async with (
+            await AsyncConnection.connect(database_url) as connection,
+            connection.transaction(),
+        ):
+            await connection.execute(
+                "UPDATE app_user SET disabled_at = now() WHERE id = %s AND disabled_at IS NULL",
+                (principal.user.id,),
+            )
+            await connection.execute(
+                "UPDATE auth_session SET revoked_at = now() "
+                "WHERE user_id = %s AND revoked_at IS NULL",
+                (principal.user.id,),
+            )
+
     async def _verify_unknown_user(self, password: str) -> None:
         if self._dummy_password_hash is None:
             async with self._dummy_hash_lock:

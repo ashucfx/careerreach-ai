@@ -47,6 +47,13 @@ def test_candidate_profile_is_versioned_and_isolated_by_row_security() -> None:
                 "headline": "Backend engineer",
                 "target_titles": ["Backend Engineer"],
                 "target_locations": ["Berlin"],
+                "target_regions": ["Germany", "European Union"],
+                "employment_types": ["full_time", "contract"],
+                "workplace_types": ["remote", "hybrid"],
+                "target_job_description": "Build distributed backend services.",
+                "github_url": "https://github.com/candidate",
+                "linkedin_url": "https://linkedin.com/in/candidate",
+                "portfolio_url": "https://candidate.example.org",
                 "skills": [{"name": "Python", "proficiency": "advanced", "years_experience": 6}],
                 "experiences": [
                     {
@@ -72,6 +79,13 @@ def test_candidate_profile_is_versioned_and_isolated_by_row_security() -> None:
         assert created.status_code == 200
         assert created.json()["version"] == 1
         assert created.json()["skills"][0]["name"] == "Python"
+        assert created.json()["target_regions"] == ["Germany", "European Union"]
+        assert created.json()["employment_types"] == ["full_time", "contract"]
+        assert created.json()["workplace_types"] == ["remote", "hybrid"]
+        assert created.json()["target_job_description"] == "Build distributed backend services."
+        assert created.json()["github_url"] == "https://github.com/candidate"
+        assert created.json()["linkedin_url"] == "https://linkedin.com/in/candidate"
+        assert created.json()["portfolio_url"] == "https://candidate.example.org/"
 
         async def read_without_tenant() -> list[tuple[UUID]]:
             async with await AsyncConnection.connect(
@@ -94,6 +108,10 @@ def test_candidate_profile_is_versioned_and_isolated_by_row_security() -> None:
         assert updated.status_code == 200
         assert updated.json()["version"] == 2
         assert updated.json()["skills"] == []
+        assert updated.json()["target_regions"] == []
+        assert updated.json()["employment_types"] == []
+        assert updated.json()["workplace_types"] == []
+        assert updated.json()["target_job_description"] is None
         history = client.get("/api/v1/profile/history", headers=headers)
         assert history.status_code == 200
         assert len(history.json()) == 1

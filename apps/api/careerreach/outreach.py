@@ -14,6 +14,7 @@ from .job_intelligence import JobIntelligenceService
 from .models import ModelResponse, ModelRouter
 from .profiles import CandidateProfileService
 from .recruiter_discovery import ProfileRequired, RecruiterDiscoveryService
+from .resumes import ResumeService
 from .schemas import (
     Evidence,
     OutreachDraft,
@@ -41,12 +42,14 @@ class OutreachDraftService:
         profiles: CandidateProfileService,
         jobs: JobIntelligenceService,
         recruiters: RecruiterDiscoveryService,
+        resumes: ResumeService | None = None,
     ) -> None:
         self._settings = settings
         self._router = router
         self._profiles = profiles
         self._jobs = jobs
         self._recruiters = recruiters
+        self._resumes = resumes
 
     def _database_url(self) -> str:
         if self._settings.database_url is None:
@@ -128,10 +131,35 @@ class OutreachDraftService:
                     ),
                 )
             )
+        if request.resume_id is not None and self._resumes is not None:
+            resume = await self._resumes.get(user_id, request.resume_id)
+            if resume is None:
+                raise OutreachContextNotFound("The selected resume was not found.")
+            resume_content = (
+                json.dumps(resume.extraction.model_dump(mode="json"), ensure_ascii=False)
+                if resume.extraction is not None
+                else resume.extracted_text[:4_000]
+            )
+            evidence.append(
+                Evidence(
+                    id=f"resume:{resume.id}",
+                    source=f"candidate resume ({resume.file_name})",
+                    captured_at=resume.uploaded_at,
+                    content=resume_content,
+                )
+            )
+        approved_links: dict[str, str] = {}
+        if "github" in request.include_links and profile.github_url is not None:
+            approved_links["github"] = str(profile.github_url)
+        if "linkedin" in request.include_links and profile.linkedin_url is not None:
+            approved_links["linkedin"] = str(profile.linkedin_url)
+        if "portfolio" in request.include_links and profile.portfolio_url is not None:
+            approved_links["portfolio"] = str(profile.portfolio_url)
         evidence_by_id = {item.id: item.content for item in evidence}
         context = json.dumps(
             {
                 "candidate_name": profile.full_name,
+                "approved_links": approved_links,
                 "recruiter": {
                     "name": recruiter.full_name,
                     "title": recruiter.title,

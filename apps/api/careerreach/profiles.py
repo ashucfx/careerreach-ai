@@ -55,8 +55,9 @@ class CandidateProfileService:
                     await connection.execute(
                         "INSERT INTO candidate_profile "
                         "(id, user_id, version, full_name, headline, summary, target_titles, "
-                        "target_locations) "
-                        "VALUES (%s, %s, 1, %s, %s, %s, %s, %s)",
+                        "target_locations, target_regions, employment_types, workplace_types, "
+                        "target_job_description, github_url, linkedin_url, portfolio_url) "
+                        "VALUES (%s, %s, 1, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
                         (
                             profile_id,
                             user_id,
@@ -65,6 +66,13 @@ class CandidateProfileService:
                             request.summary,
                             request.target_titles,
                             request.target_locations,
+                            request.target_regions,
+                            request.employment_types,
+                            request.workplace_types,
+                            request.target_job_description,
+                            str(request.github_url) if request.github_url else None,
+                            str(request.linkedin_url) if request.linkedin_url else None,
+                            str(request.portfolio_url) if request.portfolio_url else None,
                         ),
                     )
                 else:
@@ -93,7 +101,9 @@ class CandidateProfileService:
                     cursor = await connection.execute(
                         "UPDATE candidate_profile SET version = version + 1, full_name = %s, "
                         "headline = %s, summary = %s, target_titles = %s, "
-                        "target_locations = %s, "
+                        "target_locations = %s, target_regions = %s, employment_types = %s, "
+                        "workplace_types = %s, target_job_description = %s, github_url = %s, "
+                        "linkedin_url = %s, portfolio_url = %s, "
                         "updated_at = now() WHERE id = %s AND user_id = %s AND version = %s "
                         "RETURNING version",
                         (
@@ -102,6 +112,13 @@ class CandidateProfileService:
                             request.summary,
                             request.target_titles,
                             request.target_locations,
+                            request.target_regions,
+                            request.employment_types,
+                            request.workplace_types,
+                            request.target_job_description,
+                            str(request.github_url) if request.github_url else None,
+                            str(request.linkedin_url) if request.linkedin_url else None,
+                            str(request.portfolio_url) if request.portfolio_url else None,
                             profile_id,
                             user_id,
                             request.expected_version,
@@ -149,7 +166,9 @@ class CandidateProfileService:
         async with connection.cursor(row_factory=dict_row) as cursor:
             await cursor.execute(
                 "SELECT id, user_id, version, full_name, headline, summary, target_titles, "
-                "target_locations, created_at, updated_at "
+                "target_locations, target_regions, employment_types, workplace_types, "
+                "target_job_description, github_url, linkedin_url, portfolio_url, "
+                "created_at, updated_at "
                 "FROM candidate_profile WHERE user_id = %s",
                 (user_id,),
             )

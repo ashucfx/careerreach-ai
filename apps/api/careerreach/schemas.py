@@ -175,6 +175,18 @@ class CandidateProfileWrite(StrictModel):
     summary: str | None = Field(default=None, max_length=10_000)
     target_titles: list[str] = Field(default_factory=lambda: list[str](), max_length=30)
     target_locations: list[str] = Field(default_factory=lambda: list[str](), max_length=30)
+    target_regions: list[str] = Field(default_factory=lambda: list[str](), max_length=30)
+    employment_types: list[Literal["full_time", "part_time", "contract", "internship"]] = Field(
+        default_factory=lambda: list[Literal["full_time", "part_time", "contract", "internship"]](),
+        max_length=4,
+    )
+    workplace_types: list[Literal["remote", "hybrid", "on_site"]] = Field(
+        default_factory=lambda: list[Literal["remote", "hybrid", "on_site"]](), max_length=3
+    )
+    target_job_description: str | None = Field(default=None, max_length=10_000)
+    github_url: AnyHttpUrl | None = None
+    linkedin_url: AnyHttpUrl | None = None
+    portfolio_url: AnyHttpUrl | None = None
     skills: list[CandidateSkillInput] = Field(
         default_factory=lambda: list[CandidateSkillInput](), max_length=100
     )
@@ -229,6 +241,17 @@ class CandidateProfile(StrictModel):
     summary: str | None
     target_titles: list[str]
     target_locations: list[str]
+    target_regions: list[str] = Field(default_factory=list)
+    employment_types: list[Literal["full_time", "part_time", "contract", "internship"]] = Field(
+        default_factory=lambda: list[Literal["full_time", "part_time", "contract", "internship"]]()
+    )
+    workplace_types: list[Literal["remote", "hybrid", "on_site"]] = Field(
+        default_factory=lambda: list[Literal["remote", "hybrid", "on_site"]]()
+    )
+    target_job_description: str | None = None
+    github_url: AnyHttpUrl | None = None
+    linkedin_url: AnyHttpUrl | None = None
+    portfolio_url: AnyHttpUrl | None = None
     skills: list[CandidateSkill]
     experiences: list[CandidateExperience]
     education: list[CandidateEducation]
@@ -571,6 +594,11 @@ class OutreachDraftRequest(StrictModel):
     job_id: UUID
     tone: Literal["warm", "direct", "formal"] = "warm"
     context: str | None = Field(default=None, max_length=2_000)
+    resume_id: UUID | None = None
+    include_links: list[Literal["github", "linkedin", "portfolio"]] = Field(
+        default_factory=lambda: list[Literal["github", "linkedin", "portfolio"]](),
+        max_length=3,
+    )
 
 
 class OutreachPoint(StrictModel):
@@ -768,6 +796,17 @@ class AccessToken(StrictModel):
     access_token: str
     token_type: Literal["bearer"] = "bearer"
     expires_in: int = Field(gt=0)
+
+
+class AccountExportResponse(StrictModel):
+    user: UserIdentity
+    profile: CandidateProfile | None = None
+    resumes: list[ResumeDocumentSummary] = Field(
+        default_factory=lambda: list[ResumeDocumentSummary]()
+    )
+    jobs: list[JobListingSummary] = Field(default_factory=lambda: list[JobListingSummary]())
+    campaigns: list[CampaignSummary] = Field(default_factory=lambda: list[CampaignSummary]())
+    exported_at: datetime
 
 
 class AgentDescriptor(StrictModel):
