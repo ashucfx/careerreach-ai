@@ -35,6 +35,17 @@ class Settings(BaseSettings):
     temporal_address: str = "localhost:7233"
     temporal_namespace: str = "default"
     temporal_task_queue: str = "careerreach-workflows"
+    razorpay_key_id: str | None = None
+    razorpay_key_secret: SecretStr | None = None
+    razorpay_webhook_secret: SecretStr | None = None
+    razorpay_monthly_plan_id: str | None = None
+    razorpay_annual_plan_id: str | None = None
+    razorpay_monthly_amount_paise: int = Field(default=99_900, gt=0)
+    razorpay_annual_amount_paise: int = Field(default=999_900, gt=0)
+    billing_free_discoveries_per_month: int = Field(default=10, gt=0)
+    billing_pro_discoveries_per_month: int = Field(default=100, gt=0)
+    billing_free_drafts_per_month: int = Field(default=3, gt=0)
+    billing_pro_drafts_per_month: int = Field(default=50, gt=0)
 
 
 @lru_cache

@@ -25,6 +25,15 @@ from .auth import (
     InvalidCredentialsError,
     get_current_principal,
 )
+from .billing import (
+    BillingConfigurationError,
+    BillingLimitReached,
+    BillingProviderError,
+    BillingService,
+    BillingSignatureError,
+    BillingSubscriptionConflict,
+    BillingSubscriptionNotFound,
+)
 from .campaigns import (
     CampaignDraftNotFound,
     CampaignNotFound,
@@ -79,6 +88,11 @@ from .schemas import (
     AccessToken,
     AccountExportResponse,
     AgentDescriptor,
+    BillingCheckoutSession,
+    BillingCheckoutVerificationRequest,
+    BillingStatusResponse,
+    BillingSubscriptionRequest,
+    BillingWebhookResponse,
     Campaign,
     CampaignActionRequest,
     CampaignCreateRequest,
@@ -145,6 +159,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     app.state.email_integration_service = EmailIntegrationService(settings, client)
     app.state.orchestrator = WorkflowOrchestrator(model_router)
     app.state.auth_service = AuthService(settings)
+    app.state.billing_service = BillingService(settings, client)
     app.state.profile_service = CandidateProfileService(settings)
     app.state.resume_service = ResumeService(settings, model_router)
     app.state.search_provider = search_provider
@@ -292,8 +307,14 @@ async def delete_account(
     principal: AuthenticatedPrincipal = _AUTHENTICATED_PRINCIPAL,
 ) -> None:
     service: AuthService = web_request.app.state.auth_service
+    billing_service: BillingService = web_request.app.state.billing_service
     try:
+        await billing_service.cancel_for_account_deletion(principal.user.id)
         await service.delete_account(principal)
+    except BillingConfigurationError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except BillingProviderError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
     except AuthConfigurationError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except PostgresError as exc:
@@ -492,6 +513,110 @@ async def delete_resume(
         raise HTTPException(status_code=503, detail="The resume database is unavailable.") from exc
 
 
+@app.get("/api/v1/billing", response_model=BillingStatusResponse)
+async def get_billing_status(
+    web_request: Request,
+    principal: AuthenticatedPrincipal = _AUTHENTICATED_PRINCIPAL,
+) -> BillingStatusResponse:
+    service: BillingService = web_request.app.state.billing_service
+    try:
+        return await service.get_status(principal.user.id)
+    except BillingConfigurationError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except PostgresError as exc:
+        raise HTTPException(status_code=503, detail="Billing information is unavailable.") from exc
+
+
+@app.post(
+    "/api/v1/billing/subscriptions",
+    response_model=BillingCheckoutSession,
+    status_code=201,
+)
+async def create_billing_subscription(
+    request: BillingSubscriptionRequest,
+    web_request: Request,
+    principal: AuthenticatedPrincipal = _AUTHENTICATED_PRINCIPAL,
+) -> BillingCheckoutSession:
+    service: BillingService = web_request.app.state.billing_service
+    try:
+        return await service.create_subscription(
+            principal.user.id, str(principal.user.email), request.plan_key
+        )
+    except BillingConfigurationError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except BillingSubscriptionConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except BillingProviderError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except PostgresError as exc:
+        raise HTTPException(status_code=503, detail="Could not start checkout.") from exc
+
+
+@app.post("/api/v1/billing/verify", status_code=204)
+async def verify_billing_checkout(
+    request: BillingCheckoutVerificationRequest,
+    web_request: Request,
+    principal: AuthenticatedPrincipal = _AUTHENTICATED_PRINCIPAL,
+) -> None:
+    service: BillingService = web_request.app.state.billing_service
+    try:
+        await service.verify_checkout(
+            principal.user.id,
+            request.provider_subscription_id,
+            request.payment_id,
+            request.signature,
+        )
+    except BillingConfigurationError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except BillingSignatureError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except BillingSubscriptionNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except PostgresError as exc:
+        raise HTTPException(status_code=503, detail="Could not verify the payment.") from exc
+
+
+@app.post("/api/v1/billing/cancel", status_code=204)
+async def cancel_billing_subscription(
+    web_request: Request,
+    principal: AuthenticatedPrincipal = _AUTHENTICATED_PRINCIPAL,
+) -> None:
+    service: BillingService = web_request.app.state.billing_service
+    try:
+        await service.cancel_subscription(principal.user.id)
+    except BillingConfigurationError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except BillingSubscriptionConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except BillingSubscriptionNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except BillingProviderError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except PostgresError as exc:
+        raise HTTPException(status_code=503, detail="Could not update the subscription.") from exc
+
+
+@app.post("/api/v1/webhooks/razorpay", response_model=BillingWebhookResponse)
+async def razorpay_webhook(web_request: Request) -> BillingWebhookResponse:
+    body = await web_request.body()
+    if len(body) > 1_000_000:
+        raise HTTPException(status_code=413, detail="Webhook payload is too large.")
+    service: BillingService = web_request.app.state.billing_service
+    try:
+        result = await service.process_webhook(
+            body,
+            web_request.headers.get("x-razorpay-signature"),
+            web_request.headers.get("x-razorpay-event-id"),
+        )
+        return BillingWebhookResponse(status=result)
+    except BillingConfigurationError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except BillingSignatureError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except PostgresError as exc:
+        raise HTTPException(status_code=503, detail="Could not process the payment event.") from exc
+
+
 @app.get("/api/v1/integrations", response_model=list[ResearchIntegrationStatus])
 async def integrations(
     web_request: Request,
@@ -504,9 +629,9 @@ async def integrations(
             configured=configured,
             connected=False if not configured else None,
             message=(
-                "Set CAREERREACH_BRAVE_SEARCH_API_KEY to enable web research."
+                "Opportunity research is not available right now."
                 if not configured
-                else "Configured; run the connection test to verify access."
+                else "Opportunity research is ready."
             ),
         )
     ]
@@ -519,8 +644,14 @@ async def create_outreach_draft(
     principal: AuthenticatedPrincipal = _AUTHENTICATED_PRINCIPAL,
 ) -> OutreachDraft:
     service: OutreachDraftService = web_request.app.state.outreach_draft_service
+    billing_service: BillingService = web_request.app.state.billing_service
     try:
-        return await service.create(principal.user.id, request)
+        async with billing_service.track_usage(principal.user.id, "drafts"):
+            return await service.create(principal.user.id, request)
+    except BillingLimitReached as exc:
+        raise HTTPException(status_code=402, detail=str(exc)) from exc
+    except BillingConfigurationError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     except (OutreachContextNotFound, JobNotFound) as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ProfileRequired as exc:
@@ -880,8 +1011,14 @@ async def discover_recruiters(
     principal: AuthenticatedPrincipal = _AUTHENTICATED_PRINCIPAL,
 ) -> RecruiterDiscoveryResponse:
     service: RecruiterDiscoveryService = web_request.app.state.recruiter_discovery_service
+    billing_service: BillingService = web_request.app.state.billing_service
     try:
-        return await service.discover(principal.user.id, request)
+        async with billing_service.track_usage(principal.user.id, "discoveries"):
+            return await service.discover(principal.user.id, request)
+    except BillingLimitReached as exc:
+        raise HTTPException(status_code=402, detail=str(exc)) from exc
+    except BillingConfigurationError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     except SearchNotConfigured as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except SearchProviderError as exc:
@@ -1234,9 +1371,7 @@ async def start_workflow(
 ) -> WorkflowRunStarted:
     settings = get_settings()
     if settings.model_api_key is None:
-        raise HTTPException(
-            status_code=503, detail="Set CAREERREACH_MODEL_API_KEY to start workflows."
-        )
+        raise HTTPException(status_code=503, detail="Agent workflows are not available right now.")
     client: Client = web_request.app.state.temporal_client
     run_id = f"careerreach-{principal.user.id.hex}-{uuid4().hex}"
     try:

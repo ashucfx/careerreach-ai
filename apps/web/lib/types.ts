@@ -4,7 +4,8 @@ export type Section =
   | "opportunities"
   | "outreach"
   | "replies"
-  | "connections";
+  | "connections"
+  | "billing";
 
 export type NavGroup = "Workspace" | "Career" | "Engagement" | "Account";
 
@@ -22,6 +23,59 @@ export interface User {
   id: string;
   email: string;
   created_at: string;
+}
+
+export type BillingPlanKey = "free" | "pro_monthly" | "pro_annual";
+
+export interface BillingPlan {
+  key: BillingPlanKey;
+  name: string;
+  interval: "free" | "month" | "year";
+  amount_paise: number;
+  currency: "INR";
+  available: boolean;
+  features: string[];
+}
+
+export interface BillingUsage {
+  feature: "discoveries" | "drafts";
+  label: string;
+  used: number;
+  limit: number;
+  period_start: string;
+  resets_at: string;
+}
+
+export interface BillingStatus {
+  plans: BillingPlan[];
+  subscription: {
+    plan_key: BillingPlanKey;
+    paid_access: boolean;
+    status:
+      | "free"
+      | "creating"
+      | "created"
+      | "authenticated"
+      | "active"
+      | "pending"
+      | "halted"
+      | "paused"
+      | "cancelled"
+      | "completed"
+      | "expired"
+      | "failed";
+    current_period_end: string | null;
+    cancel_at_period_end: boolean;
+  };
+  usage: BillingUsage[];
+}
+
+export interface BillingCheckoutSession {
+  provider_subscription_id: string;
+  key_id: string;
+  plan_key: Exclude<BillingPlanKey, "free">;
+  plan_name: string;
+  email: string;
 }
 
 export type SkillProficiency = "beginner" | "intermediate" | "advanced" | "expert";

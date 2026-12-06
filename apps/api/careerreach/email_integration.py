@@ -65,9 +65,7 @@ class EmailIntegrationService:
         redirect_uri = self._settings.google_oauth_redirect_uri
         encryption_key = self._settings.email_token_encryption_key
         if not all((client_id, client_secret, redirect_uri, encryption_key)):
-            raise EmailIntegrationNotConfigured(
-                "Configure Google OAuth credentials, redirect URI, and email token encryption key."
-            )
+            raise EmailIntegrationNotConfigured("Email connection is not available right now.")
         if client_secret is None or encryption_key is None:
             raise EmailIntegrationNotConfigured("Google Mail is not configured.")
         return (
@@ -198,7 +196,7 @@ class EmailIntegrationService:
             return EmailIntegrationStatus(
                 configured=False,
                 connected=False,
-                message="Configure Google OAuth and email token encryption.",
+                message="Email connection is not available right now.",
             )
         async with (
             await AsyncConnection.connect(self._database_url()) as connection,

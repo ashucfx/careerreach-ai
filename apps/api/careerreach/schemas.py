@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Literal
 from uuid import UUID
 
@@ -104,6 +104,74 @@ class WorkflowRunStatus(StrictModel):
     run_id: str
     status: Literal["running", "completed", "failed", "cancelled", "terminated", "timed_out"]
     result: WorkflowExecution | None = None
+
+
+class BillingPlan(StrictModel):
+    key: Literal["free", "pro_monthly", "pro_annual"]
+    name: str
+    interval: Literal["free", "month", "year"]
+    amount_paise: int = Field(ge=0)
+    currency: Literal["INR"] = "INR"
+    available: bool
+    features: list[str]
+
+
+class BillingUsage(StrictModel):
+    feature: Literal["discoveries", "drafts"]
+    label: str
+    used: int = Field(ge=0)
+    limit: int = Field(gt=0)
+    period_start: date
+    resets_at: datetime
+
+
+class BillingAccountStatus(StrictModel):
+    plan_key: Literal["free", "pro_monthly", "pro_annual"]
+    paid_access: bool = False
+    status: Literal[
+        "free",
+        "creating",
+        "created",
+        "authenticated",
+        "active",
+        "pending",
+        "halted",
+        "paused",
+        "cancelled",
+        "completed",
+        "expired",
+        "failed",
+    ]
+    current_period_end: datetime | None = None
+    cancel_at_period_end: bool = False
+
+
+class BillingStatusResponse(StrictModel):
+    plans: list[BillingPlan]
+    subscription: BillingAccountStatus
+    usage: list[BillingUsage]
+
+
+class BillingSubscriptionRequest(StrictModel):
+    plan_key: Literal["pro_monthly", "pro_annual"]
+
+
+class BillingCheckoutSession(StrictModel):
+    provider_subscription_id: str
+    key_id: str
+    plan_key: Literal["pro_monthly", "pro_annual"]
+    plan_name: str
+    email: EmailStr
+
+
+class BillingCheckoutVerificationRequest(StrictModel):
+    provider_subscription_id: str = Field(min_length=1, max_length=128)
+    payment_id: str = Field(min_length=1, max_length=128)
+    signature: str = Field(pattern=r"^[a-fA-F0-9]{64}$")
+
+
+class BillingWebhookResponse(StrictModel):
+    status: Literal["processed", "duplicate", "ignored"]
 
 
 class RegistrationRequest(StrictModel):

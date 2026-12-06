@@ -202,14 +202,9 @@ class AuthService:
             connection.transaction(),
         ):
             await connection.execute(
-                "UPDATE app_user SET disabled_at = now() WHERE id = %s AND disabled_at IS NULL",
-                (principal.user.id,),
+                "SELECT set_config('app.user_id', %s, true)", (str(principal.user.id),)
             )
-            await connection.execute(
-                "UPDATE auth_session SET revoked_at = now() "
-                "WHERE user_id = %s AND revoked_at IS NULL",
-                (principal.user.id,),
-            )
+            await connection.execute("DELETE FROM app_user WHERE id = %s", (principal.user.id,))
 
     async def _verify_unknown_user(self, password: str) -> None:
         if self._dummy_password_hash is None:

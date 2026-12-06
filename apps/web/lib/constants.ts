@@ -65,6 +65,13 @@ export const NAVIGATION: readonly NavItem[] = [
     group: "Account",
     description: "Gmail authorization, web research integration, and account access.",
   },
+  {
+    id: "billing",
+    label: "Plan & billing",
+    icon: "billing",
+    group: "Account",
+    description: "Review your plan, monthly usage, and subscription.",
+  },
 ] as const;
 
 export const CATEGORIES: readonly Category[] = [

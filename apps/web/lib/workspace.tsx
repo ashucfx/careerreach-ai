@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 
 import { AuthScreen } from "@/components/auth/AuthScreen";
+import { BillingScreen } from "@/components/billing/BillingScreen";
 import { ConnectionsScreen } from "@/components/connections/ConnectionsScreen";
 import { HomeScreen } from "@/components/home/HomeScreen";
 import { AppShell } from "@/components/layout/AppShell";
@@ -252,8 +253,16 @@ export function CareerReachWorkspace() {
               onNotice={setNotice}
               onAccountDeleted={() => {
                 void handleSignOut();
-                setNotice("Your account has been disabled.");
+                setNotice("Your account and candidate workspace data have been deleted.");
               }}
+            />
+          )}
+
+          {section === "billing" && (
+            <BillingScreen
+              token={auth.token}
+              email={auth.user?.email ?? ""}
+              onNotice={setNotice}
             />
           )}
         </>

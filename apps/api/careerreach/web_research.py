@@ -33,9 +33,7 @@ class BraveSearchProvider:
     async def search(self, query: str, count: int) -> WebResearchResponse:
         api_key = self._settings.brave_search_api_key
         if api_key is None:
-            raise SearchNotConfigured(
-                "Set CAREERREACH_BRAVE_SEARCH_API_KEY to enable web research."
-            )
+            raise SearchNotConfigured("Web research is not available right now.")
         try:
             response = await self._client.get(
                 _BRAVE_SEARCH_ENDPOINT,
