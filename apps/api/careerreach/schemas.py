@@ -469,6 +469,25 @@ class JobListing(JobListingSummary):
     analysis_output_tokens: int | None = Field(default=None, ge=0)
 
 
+class JobLeadStatusWrite(StrictModel):
+    status: Literal["new", "saved", "dismissed"]
+
+
+class CandidateJobLead(StrictModel):
+    id: UUID
+    title: str = Field(min_length=1, max_length=500)
+    source_url: str = Field(min_length=1, max_length=2_000)
+    source_domain: str = Field(min_length=1, max_length=253)
+    snippet: str = Field(min_length=1, max_length=4_000)
+    search_query: str = Field(min_length=1, max_length=500)
+    captured_at: datetime
+    relevance_score: int = Field(ge=0, le=100)
+    match_reasons: list[str] = Field(max_length=20)
+    status: Literal["new", "saved", "dismissed"]
+    created_at: datetime
+    updated_at: datetime
+
+
 class WebResearchResult(StrictModel):
     id: str = Field(min_length=1, max_length=128)
     title: str = Field(min_length=1, max_length=500)

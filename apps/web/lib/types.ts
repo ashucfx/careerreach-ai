@@ -230,6 +230,23 @@ export interface Job {
   analysis?: JobAnalysis;
 }
 
+export type JobLeadStatus = "new" | "saved" | "dismissed";
+
+export interface JobLead {
+  id: string;
+  title: string;
+  source_url: string;
+  source_domain: string;
+  snippet: string;
+  search_query: string;
+  captured_at: string;
+  relevance_score: number;
+  match_reasons: string[];
+  status: JobLeadStatus;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface RecruiterSource {
   id?: string;
   provider?: string;

@@ -64,6 +64,12 @@ from .models import (
     ModelRouter,
     OpenAICompatibleProvider,
 )
+from .opportunity_discovery import (
+    OpportunityDiscoveryService,
+    OpportunityLeadNotFound,
+    OpportunityPreferencesRequired,
+    OpportunityProfileRequired,
+)
 from .orchestration import WorkflowOrchestrator, WorkflowValidationError
 from .outreach import OutreachContextNotFound, OutreachDraftService, OutreachEvidenceError
 from .profiles import CandidateProfileService, ProfileVersionConflict, ProfileVersionRequired
@@ -97,6 +103,7 @@ from .schemas import (
     CampaignActionRequest,
     CampaignCreateRequest,
     CampaignSummary,
+    CandidateJobLead,
     CandidateJobMatch,
     CandidateProfile,
     CandidateProfileHistory,
@@ -110,6 +117,7 @@ from .schemas import (
     InboxFeedback,
     InboxFeedbackRequest,
     InboxSummary,
+    JobLeadStatusWrite,
     JobListing,
     JobListingSummary,
     JobSubmission,
@@ -163,6 +171,9 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     app.state.profile_service = CandidateProfileService(settings)
     app.state.resume_service = ResumeService(settings, model_router)
     app.state.search_provider = search_provider
+    app.state.opportunity_discovery_service = OpportunityDiscoveryService(
+        settings, search_provider, app.state.profile_service
+    )
     app.state.job_intelligence_service = JobIntelligenceService(
         settings, model_router, search_provider
     )
@@ -1038,6 +1049,72 @@ async def discover_recruiters(
     except PostgresError as exc:
         raise HTTPException(
             status_code=503, detail="The recruiter database is unavailable."
+        ) from exc
+
+
+@app.post("/api/v1/jobs/discover", response_model=list[CandidateJobLead], status_code=200)
+async def discover_job_leads(
+    web_request: Request,
+    principal: AuthenticatedPrincipal = _AUTHENTICATED_PRINCIPAL,
+) -> list[CandidateJobLead]:
+    service: OpportunityDiscoveryService = web_request.app.state.opportunity_discovery_service
+    billing_service: BillingService = web_request.app.state.billing_service
+    try:
+        async with billing_service.track_usage(principal.user.id, "discoveries"):
+            return await service.discover(principal.user.id)
+    except BillingLimitReached as exc:
+        raise HTTPException(status_code=402, detail=str(exc)) from exc
+    except OpportunityProfileRequired as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except OpportunityPreferencesRequired as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except BillingConfigurationError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except SearchNotConfigured as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except SearchProviderError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except PostgresError as exc:
+        raise HTTPException(
+            status_code=503, detail="The opportunity database is unavailable."
+        ) from exc
+
+
+@app.get("/api/v1/jobs/leads", response_model=list[CandidateJobLead])
+async def list_job_leads(
+    web_request: Request,
+    principal: AuthenticatedPrincipal = _AUTHENTICATED_PRINCIPAL,
+) -> list[CandidateJobLead]:
+    service: OpportunityDiscoveryService = web_request.app.state.opportunity_discovery_service
+    try:
+        return await service.list(principal.user.id)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except PostgresError as exc:
+        raise HTTPException(
+            status_code=503, detail="The opportunity database is unavailable."
+        ) from exc
+
+
+@app.put("/api/v1/jobs/leads/{lead_id}", status_code=204)
+async def update_job_lead_status(
+    lead_id: UUID,
+    request: JobLeadStatusWrite,
+    web_request: Request,
+    principal: AuthenticatedPrincipal = _AUTHENTICATED_PRINCIPAL,
+) -> None:
+    service: OpportunityDiscoveryService = web_request.app.state.opportunity_discovery_service
+    try:
+        await service.update_status(principal.user.id, lead_id, request.status)
+    except OpportunityLeadNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except PostgresError as exc:
+        raise HTTPException(
+            status_code=503, detail="The opportunity database is unavailable."
         ) from exc
 
 
