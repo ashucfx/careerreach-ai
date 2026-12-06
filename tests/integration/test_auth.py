@@ -8,6 +8,7 @@ from careerreach.config import get_settings
 from careerreach.main import app
 from careerreach.migrations import migrate
 from fastapi.testclient import TestClient
+from psycopg import AsyncConnection
 
 
 @pytest.fixture(autouse=True)
@@ -59,3 +60,32 @@ def test_registration_login_and_session_revocation() -> None:
         assert logout.status_code == 204
         revoked = client.get("/api/v1/auth/me", headers=headers)
         assert revoked.status_code == 401
+
+
+def test_account_deletion_removes_user_data_and_revokes_access() -> None:
+    with TestClient(app) as client:
+        email = f"delete-{uuid4().hex}@example.org"
+        password = "a-long-test-password-ensuring-strength"
+        registration = client.post(
+            "/api/v1/auth/register", json={"email": email, "password": password}
+        )
+        assert registration.status_code == 201
+        user_id = registration.json()["id"]
+        login = client.post("/api/v1/auth/token", json={"email": email, "password": password})
+        assert login.status_code == 200
+        headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+        deleted = client.delete("/api/v1/auth/account", headers=headers)
+        assert deleted.status_code == 204
+        assert client.get("/api/v1/auth/me", headers=headers).status_code == 401
+
+        async def user_exists() -> bool:
+            async with await AsyncConnection.connect(
+                os.environ["CAREERREACH_TEST_DATABASE_URL"]
+            ) as connection:
+                cursor = await connection.execute(
+                    "SELECT 1 FROM app_user WHERE id = %s", (user_id,)
+                )
+                return await cursor.fetchone() is not None
+
+        assert asyncio.run(user_exists()) is False

@@ -45,8 +45,8 @@ async def test_brave_search_returns_timestamped_http_sources_and_discards_invali
 @pytest.mark.asyncio
 async def test_brave_search_requires_a_real_api_key() -> None:
     client = httpx.AsyncClient(transport=httpx.MockTransport(lambda _: pytest.fail("no request")))
-    provider = BraveSearchProvider(Settings(), client)
-    with pytest.raises(SearchNotConfigured, match="CAREERREACH_BRAVE_SEARCH_API_KEY"):
+    provider = BraveSearchProvider(Settings(_env_file=None), client)
+    with pytest.raises(SearchNotConfigured, match="not available"):
         await provider.search("company research", count=3)
     await client.aclose()
 

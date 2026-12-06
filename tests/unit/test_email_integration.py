@@ -2,8 +2,25 @@ from __future__ import annotations
 
 import base64
 from datetime import UTC, datetime
+from uuid import uuid4
 
+import httpx
+import pytest
+from careerreach.config import Settings
 from careerreach.email_integration import EmailIntegrationService
+
+
+@pytest.mark.asyncio
+async def test_unconfigured_gmail_status_does_not_expose_provider_setup() -> None:
+    client = httpx.AsyncClient()
+    service = EmailIntegrationService(Settings(_env_file=None), client)
+
+    status = await service.status(uuid4())
+    await client.aclose()
+
+    assert status.configured is False
+    assert status.connected is False
+    assert status.message == "Email connection is not available right now."
 
 
 def test_gmail_message_parser_extracts_headers_and_plain_text() -> None:

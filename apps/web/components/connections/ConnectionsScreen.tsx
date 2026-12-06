@@ -120,8 +120,8 @@ export function ConnectionsScreen({
           </div>
           <h3>Google Mail (Gmail)</h3>
           <p>
-            Send approved candidate outreach directly from your own email address and
-            sync replies into your workspace.
+            Connect securely with Google to send approved outreach from your mailbox
+            and sync recruiter replies to your workspace.
           </p>
           <div className="integration-permissions">
             <span>Status</span>
@@ -157,7 +157,7 @@ export function ConnectionsScreen({
                 disabled={busy || !gmail?.configured}
                 onClick={() => void connectGmail()}
               >
-                {gmail?.configured ? "Connect Gmail" : "OAuth credentials needed"}
+                {gmail?.configured ? "Connect Gmail" : "Email setup unavailable"}
               </Button>
             )}
           </div>
@@ -169,13 +169,13 @@ export function ConnectionsScreen({
               <AppIcon name="company" size={24} />
             </span>
             <Badge tone={research?.configured ? "info" : "neutral"}>
-              {research?.configured ? "Configured" : "Not configured"}
+              {research?.configured ? "Available" : "Unavailable"}
             </Badge>
           </div>
           <h3>Web &amp; Contact Research</h3>
           <p>
-            Discover public hiring contacts and company context with retained source
-            URLs and capture timestamps.
+            Search public hiring signals and relevant contacts with evidence links
+            retained in your workspace.
           </p>
           <div className="integration-permissions">
             <span>Status</span>
