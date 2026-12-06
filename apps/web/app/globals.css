@@ -191,6 +191,22 @@ a { color: inherit; }
 .billing-current-copy { max-width: 650px; }.billing-kicker { color: #52709c; font-size: 11px; font-weight: 800; letter-spacing: .12em; }
 .billing-current h2, .billing-section-heading h2 { margin: 8px 0 6px; font-size: 22px; letter-spacing: -.035em; }
 .billing-current p { margin: 0; color: var(--text-secondary); font-size: 14px; line-height: 1.6; }
+
+.opportunity-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.job-leads-section { margin: 14px 0 22px; padding: 18px; border: 1px solid #dce7f4; border-radius: 13px; background: linear-gradient(145deg, #fff, #f8fbff); }
+.job-leads-heading { display: flex; align-items: start; justify-content: space-between; gap: 16px; margin-bottom: 10px; }
+.job-leads-heading h3 { margin: 5px 0; font-size: 16px; letter-spacing: -.025em; }
+.job-leads-heading p { max-width: 620px; margin: 0; color: var(--text-muted); font-size: 10px; line-height: 1.6; }
+.job-lead-card { display: grid; grid-template-columns: 54px minmax(0,1fr) auto; align-items: start; gap: 13px; padding: 14px 0; border-bottom: 1px solid var(--divider); }
+.job-lead-card:last-child { border-bottom: 0; }
+.job-lead-score { display: grid; width: 48px; height: 48px; align-content: center; justify-items: center; border: 1px solid #d8e5ff; border-radius: 12px; color: #1647aa; background: #eff5ff; }
+.job-lead-score strong { font-size: 16px; line-height: 1; }.job-lead-score span { margin-top: 4px; font-size: 8px; font-weight: 750; text-transform: uppercase; letter-spacing: .06em; }
+.job-lead-content { min-width: 0; }.job-lead-title { color: var(--text); font-size: 12px; font-weight: 750; text-decoration: none; }.job-lead-title:hover { color: var(--primary); }
+.job-lead-source { display: block; margin-top: 4px; color: var(--text-muted); font-size: 9px; }
+.job-lead-content p { margin: 8px 0 6px; color: var(--text-secondary); font-size: 10px; line-height: 1.6; }
+.job-lead-reasons { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; padding: 0; list-style: none; }.job-lead-reasons li { padding: 4px 7px; border-radius: 5px; color: #315174; background: #edf5f8; font-size: 8px; }
+.job-lead-actions { display: flex; flex-wrap: wrap; justify-content: end; align-items: center; gap: 5px; }
+@media (max-width: 760px) { .opportunity-actions { justify-content: stretch; width: 100%; }.opportunity-actions .button { flex: 1; }.job-lead-card { grid-template-columns: 44px minmax(0,1fr); }.job-lead-score { width: 40px; height: 40px; }.job-lead-actions { grid-column: 2; justify-content: start; } }
 .billing-current-status { display: grid; justify-items: end; gap: 12px; }
 .billing-usage-section, .billing-plans-section { margin-top: 28px; }
 .billing-section-heading { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 14px; }

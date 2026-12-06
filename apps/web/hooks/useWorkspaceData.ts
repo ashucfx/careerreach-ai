@@ -10,6 +10,7 @@ import type {
   InboxSummary,
   Integration,
   Job,
+  JobLead,
   Message,
   Profile,
   Recruiter,
@@ -25,6 +26,7 @@ export interface UseWorkspaceDataReturn {
   profile: Profile | null;
   resumes: Resume[];
   jobs: Job[];
+  jobLeads: JobLead[];
   recruiters: Recruiter[];
   campaigns: Campaign[];
   companies: Company[];
@@ -56,6 +58,7 @@ export function useWorkspaceData(
   const [profile, setProfile] = useState<Profile | null>(null);
   const [resumes, setResumes] = useState<Resume[]>([]);
   const [jobs, setJobs] = useState<Job[]>([]);
+  const [jobLeads, setJobLeads] = useState<JobLead[]>([]);
   const [recruiters, setRecruiters] = useState<Recruiter[]>([]);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
@@ -81,6 +84,7 @@ export function useWorkspaceData(
     setProfile(null);
     setResumes([]);
     setJobs([]);
+    setJobLeads([]);
     setRecruiters([]);
     setCampaigns([]);
     setCompanies([]);
@@ -135,6 +139,7 @@ export function useWorkspaceData(
         loadSlice<Profile | null>("/profile", setProfile, true, null),
         loadSlice<Resume[]>("/resumes", setResumes),
         loadSlice<Job[]>("/jobs", setJobs),
+        loadSlice<JobLead[]>("/jobs/leads", setJobLeads),
         loadSlice<Recruiter[]>("/recruiters", setRecruiters),
         loadSlice<Campaign[]>("/campaigns", setCampaigns),
         loadSlice<Company[]>("/companies/research", setCompanies),
@@ -183,6 +188,7 @@ export function useWorkspaceData(
     profile: token ? profile : null,
     resumes: token ? resumes : EMPTY_ARRAY,
     jobs: token ? jobs : EMPTY_ARRAY,
+    jobLeads: token ? jobLeads : EMPTY_ARRAY,
     recruiters: token ? recruiters : EMPTY_ARRAY,
     campaigns: token ? campaigns : EMPTY_ARRAY,
     companies: token ? companies : EMPTY_ARRAY,

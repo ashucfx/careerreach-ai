@@ -5,10 +5,11 @@ import { useState, type FormEvent } from "react";
 
 import { AppIcon, Badge, Button, Card, EmptyState, PageHeader } from "@/components/ui";
 import { apiRequest } from "@/lib/api";
-import type { Company, Job, Recruiter } from "@/lib/types";
+import type { Company, Job, JobLead, Recruiter } from "@/lib/types";
 
 export interface OpportunitiesScreenProps {
   jobs: Job[];
+  jobLeads: JobLead[];
   recruiters: Recruiter[];
   companies: Company[];
   token: string | null;
@@ -20,6 +21,7 @@ type OpportunityTab = "jobs" | "contacts" | "companies";
 
 export function OpportunitiesScreen({
   jobs,
+  jobLeads,
   recruiters,
   companies,
   token,
@@ -29,6 +31,7 @@ export function OpportunitiesScreen({
   const [tab, setTab] = useState<OpportunityTab>("jobs");
   const [composerOpen, setComposerOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [discovering, setDiscovering] = useState(false);
 
   async function submitJob(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -116,6 +119,36 @@ export function OpportunitiesScreen({
     }
   }
 
+  async function discoverJobs() {
+    if (!token) return;
+    setDiscovering(true);
+    try {
+      await apiRequest<JobLead[]>("/jobs/discover", token, {
+        method: "POST",
+      });
+      onNotice("Opportunity search completed. Review each sourced posting on its original site.");
+      onSaved();
+    } catch (error) {
+      onNotice(error instanceof Error ? error.message : "Opportunity search failed.");
+    } finally {
+      setDiscovering(false);
+    }
+  }
+
+  async function updateLead(lead: JobLead, status: "saved" | "dismissed") {
+    if (!token) return;
+    try {
+      await apiRequest(`/jobs/leads/${encodeURIComponent(lead.id)}`, token, {
+        method: "PUT",
+        body: JSON.stringify({ status }),
+      });
+      onNotice(status === "saved" ? "Opportunity saved to your list." : "Opportunity removed from your list.");
+      onSaved();
+    } catch (error) {
+      onNotice(error instanceof Error ? error.message : "Could not update this opportunity.");
+    }
+  }
+
   const actionLabel =
     tab === "jobs"
       ? composerOpen
@@ -134,14 +167,23 @@ export function OpportunitiesScreen({
       <PageHeader
         eyebrow="Career discovery"
         title="Opportunities &amp; Hiring Contacts"
-        subtitle="Saved job leads, verified hiring contacts, and sourced company briefs in one workflow."
+        subtitle={tab === "jobs"
+          ? "Find source-linked job leads using your candidate profile. Search shares your role, region, work preferences, and up to three skills with Brave Search; your name and resume are not sent."
+          : "Review sourced hiring contacts and company context alongside your career opportunities."}
         right={
-          <Button
-            variant="primary"
-            onClick={() => setComposerOpen((value) => !value)}
-          >
-            {actionLabel}
-          </Button>
+          <div className="opportunity-actions">
+            {tab === "jobs" && (
+              <Button variant="secondary" loading={discovering} onClick={() => void discoverJobs()}>
+                {discovering ? "Searching your targets…" : "Find matching jobs"}
+              </Button>
+            )}
+            <Button
+              variant="primary"
+              onClick={() => setComposerOpen((value) => !value)}
+            >
+              {actionLabel}
+            </Button>
+          </div>
         }
       />
 
@@ -312,41 +354,112 @@ export function OpportunitiesScreen({
           </span>
         </div>
 
-        {tab === "jobs" &&
-          (jobs.length ? (
-            <div className="list-stack">
-              {jobs.map((job) => (
-                <article className="list-card" key={job.id}>
-                  <span className="list-icon">
-                    <AppIcon name="jobs" />
-                  </span>
-                  <div className="list-main">
-                    <strong>{job.title}</strong>
-                    <span>
-                      {job.company_name} · {job.location ?? "Location not specified"}
-                    </span>
+        {tab === "jobs" && (
+          <>
+            {jobLeads.length > 0 && (
+              <section className="job-leads-section" aria-labelledby="job-leads-heading">
+                <div className="job-leads-heading">
+                  <div>
+                    <span className="eyebrow">Matched to your profile</span>
+                    <h3 id="job-leads-heading">Job leads matched to your profile</h3>
+                    <p>
+                      Ranked from search results using your target roles and preferences. Confirm
+                      requirements and availability on the source page.
+                    </p>
                   </div>
-                  {job.source_url && (
-                    <a
-                      className="subtle-link"
-                      href={job.source_url}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      Posting ↗
-                    </a>
-                  )}
-                  <Badge tone="neutral">v{job.version}</Badge>
-                </article>
-              ))}
-            </div>
-          ) : (
-            <EmptyState
-              title="No job leads yet"
-              description="Analyze a job description to extract structured requirements and start matching hiring contacts."
-              icon="jobs"
-            />
-          ))}
+                  <Badge tone="success">{jobLeads.length} sourced</Badge>
+                </div>
+                <div className="list-stack">
+                  {jobLeads.map((lead) => (
+                    <article className="job-lead-card" key={lead.id}>
+                      <div
+                        className="job-lead-score"
+                        aria-label={`Relevance estimate ${lead.relevance_score} out of 100`}
+                      >
+                        <strong>{lead.relevance_score}</strong>
+                        <span>match</span>
+                      </div>
+                      <div className="job-lead-content">
+                        <a
+                          href={lead.source_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="job-lead-title"
+                        >
+                          {lead.title} <span aria-hidden="true">↗</span>
+                        </a>
+                        <span className="job-lead-source">
+                          {lead.source_domain} · Found{" "}
+                          {new Date(lead.captured_at).toLocaleDateString()}
+                        </span>
+                        <p>{lead.snippet}</p>
+                        <ul className="job-lead-reasons">
+                          {lead.match_reasons.map((reason) => (
+                            <li key={reason}>{reason}</li>
+                          ))}
+                        </ul>
+                      </div>
+                      <div className="job-lead-actions">
+                        {lead.status === "saved" ? (
+                          <Badge tone="success">Saved</Badge>
+                        ) : (
+                          <Button
+                            size="sm"
+                            variant="primary"
+                            onClick={() => void updateLead(lead, "saved")}
+                          >
+                            Save lead
+                          </Button>
+                        )}
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => void updateLead(lead, "dismissed")}
+                        >
+                          Dismiss
+                        </Button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            )}
+            {jobs.length ? (
+              <div className="list-stack">
+                {jobs.map((job) => (
+                  <article className="list-card" key={job.id}>
+                    <span className="list-icon">
+                      <AppIcon name="jobs" />
+                    </span>
+                    <div className="list-main">
+                      <strong>{job.title}</strong>
+                      <span>
+                        {job.company_name} · {job.location ?? "Location not specified"}
+                      </span>
+                    </div>
+                    {job.source_url && (
+                      <a
+                        className="subtle-link"
+                        href={job.source_url}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Posting ↗
+                      </a>
+                    )}
+                    <Badge tone="neutral">v{job.version}</Badge>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <EmptyState
+                title="No saved job analyses yet"
+                description="Find matching job leads from your profile, or add a job description to analyze its requirements."
+                icon="jobs"
+              />
+            )}
+          </>
+        )}
 
         {tab === "contacts" &&
           (recruiters.length ? (

@@ -207,6 +207,7 @@ export function CareerReachWorkspace() {
           {section === "opportunities" && (
             <OpportunitiesScreen
               jobs={filteredJobs}
+              jobLeads={data.jobLeads}
               recruiters={filteredRecruiters}
               companies={filteredCompanies}
               token={auth.token}
