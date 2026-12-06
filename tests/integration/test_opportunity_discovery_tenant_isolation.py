@@ -79,7 +79,8 @@ def test_discovered_leads_are_saved_scored_and_tenant_isolated() -> None:
     assert len(leads) == 1
     assert leads[0].source_domain == "jobs.example.org"
     assert leads[0].status == "new"
-    assert leads[0].relevance_score == 90
+    # Exact role, both profile skills, location, workplace, and employment type match.
+    assert leads[0].relevance_score == 98
     assert asyncio.run(service.list(second_user)) == []
 
     asyncio.run(service.update_status(first_user, leads[0].id, "saved"))
